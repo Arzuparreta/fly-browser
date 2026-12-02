@@ -525,7 +525,7 @@ def move(root, lock, jobs, minimum_free_gib=100):
                          'moved_from': state['from_version']})
     engine.verify_dependencies(root)
     if not stage_current(root, 'hooks'):
-        engine.run(['gclient', 'runhooks'], root, env)
+        engine.run_hooks(root, env)
         engine.verify(root, lock)
         engine.evidence(root, 'hooks', lock, {'moved_from': state['from_version']})
     state['completed_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
