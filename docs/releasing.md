@@ -169,6 +169,10 @@ to a dedicated external engine checkout. No runner is provisioned by the workflo
 Without one, releases wait in the build queue and publish nothing. Do not run
 untrusted pull requests on this host. Ordinary PR checks remain `npm test`.
 
+The runner also needs bubblewrap and Linux mount namespaces for Chromium
+hooks. The hooks get a private `/tmp` on the engine volume so the pinned
+`vpython` can extract dependencies when the host's `/tmp` is full.
+
 The local Linux engine host now has the repository runner
 `fly-chromium-local`, labelled `fly-chromium`. Its files are outside the repo at
 `/mnt/storage/fly-actions-runner`; the engine checkout is

@@ -219,6 +219,16 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(caller['TMPDIR'], '/tmp')
         self.assertEqual(list((self.root / 'tmp').iterdir()), [])
 
+    def test_self_hosted_linux_hooks_mount_engine_scratch_at_tmp(self):
+        caller = {'RUNNER_ENVIRONMENT': 'self-hosted'}
+        with patch.object(engine.sys, 'platform', 'linux'), patch.object(engine, 'run') as run:
+            engine.run_hooks(self.root, caller)
+        command, cwd, env = run.call_args.args
+        self.assertEqual(cwd, self.root)
+        self.assertEqual(command, ['bwrap', '--bind', '/', '/', '--dev-bind', '/dev', '/dev',
+                                   '--bind', env['TMPDIR'], '/tmp', '--', 'gclient', 'runhooks'])
+        self.assertFalse(Path(env['TMPDIR']).exists())
+
     @unittest.skipIf(os.name == 'nt', 'Siso logs stay in %TEMP% on Windows')
     def test_builds_keep_siso_logs_under_the_engine_root(self):
         temporary = self.root / 'tmp'

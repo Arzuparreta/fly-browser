@@ -288,6 +288,11 @@ def run_hooks(root, env):
     temporary = root / 'tmp'
     temporary.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='hooks-', dir=temporary) as scratch:
+        if sys.platform == 'linux' and env.get('RUNNER_ENVIRONMENT') == 'self-hosted':
+            # The pinned vpython can strip TMPDIR before invoking uv. Give
+            # the hook process tree its own /tmp without changing the host.
+            command = ['bwrap', '--bind', '/', '/', '--dev-bind', '/dev', '/dev',
+                       '--bind', scratch, '/tmp', '--', *command]
         run(command, root, dict(env, TMPDIR=scratch))
 
 
