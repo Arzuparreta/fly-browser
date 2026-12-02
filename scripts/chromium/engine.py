@@ -278,6 +278,19 @@ def environment(root):
 SISO_LOG_RETENTION_SECONDS = 7 * 24 * 3600
 
 
+def run_hooks(root, env):
+    command = ['gclient', 'runhooks']
+    if sys.platform == 'win32':
+        run(command, root, env)
+        return
+    # vpython extracts wheels in the system temp directory. Keep that
+    # scratch space on the engine volume, which doctor checks for free space.
+    temporary = root / 'tmp'
+    temporary.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='hooks-', dir=temporary) as scratch:
+        run(command, root, dict(env, TMPDIR=scratch))
+
+
 def autoninja(root, arguments, env):
     """Build in root/src with the build's temporary files under the engine root.
 
@@ -285,7 +298,7 @@ def autoninja(root, arguments, env):
     never removes them. Where /tmp is a size-limited tmpfs it fills up, and
     Siso aborts the build as soon as it cannot write a log line. Keep them on
     the build's own disk, under root/tmp, and drop the ones older than a week.
-    Only builds use this directory: tests keep the caller's $TMPDIR."""
+    Tests keep the caller's $TMPDIR."""
     env = dict(env if env is not None else os.environ)
     if sys.platform != 'win32':
         temporary = root / 'tmp'
@@ -514,7 +527,7 @@ def execute(args):
             verify_dependencies(root)
         elif args.command == 'hooks':
             require_stage(root, 'sync', lock)
-            run(['gclient', 'runhooks'], root, env)
+            run_hooks(root, env)
             verify(root, lock)
             evidence(root, 'hooks', lock)
         elif args.command == 'configure':

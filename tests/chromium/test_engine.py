@@ -200,6 +200,25 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(env['GIT_CONFIG_KEY_1'], 'core.autocrlf')
         self.assertEqual(env['GIT_CONFIG_VALUE_1'], 'false')
 
+    @unittest.skipIf(os.name == 'nt', 'Hooks use %TEMP% on Windows')
+    def test_hooks_use_engine_temporary_space_and_clean_up_on_failure(self):
+        caller = {'PATH': '/usr/bin', 'TMPDIR': '/tmp'}
+
+        def fail_hook(command, cwd, env):
+            self.assertEqual(command, ['gclient', 'runhooks'])
+            self.assertEqual(cwd, self.root)
+            scratch = Path(env['TMPDIR'])
+            self.assertEqual(scratch.parent, self.root / 'tmp')
+            self.assertEqual(env['PATH'], caller['PATH'])
+            (scratch / 'extracted-wheel').write_text('partial extraction')
+            raise RuntimeError('hook failed')
+
+        with patch.object(engine, 'run', side_effect=fail_hook):
+            with self.assertRaisesRegex(RuntimeError, 'hook failed'):
+                engine.run_hooks(self.root, caller)
+        self.assertEqual(caller['TMPDIR'], '/tmp')
+        self.assertEqual(list((self.root / 'tmp').iterdir()), [])
+
     @unittest.skipIf(os.name == 'nt', 'Siso logs stay in %TEMP% on Windows')
     def test_builds_keep_siso_logs_under_the_engine_root(self):
         temporary = self.root / 'tmp'
