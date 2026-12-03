@@ -1,8 +1,6 @@
 --- a/chrome/browser/chrome_browser_main.cc
 +++ b/chrome/browser/chrome_browser_main.cc
-@@ -35,6 +35,9 @@
- #include "chrome/browser/browser_process.h"
- #include "chrome/browser/browser_process_impl.h"
+@@ -37,4 +37,7 @@
  #include "chrome/browser/chrome_browser_main_extra_parts.h"
 +#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
 +#include "fly/ui/bundled_extensions.h"
@@ -10,7 +8,7 @@
  #include "chrome/browser/component_updater/registration.h"
  #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
  #include "chrome/browser/enterprise/chrome_browser_main_extra_parts_enterprise.h"
-@@ -870,6 +873,11 @@ std::unique_ptr<content::BrowserMainParts> ChromeBrowserMainParts::Create(
+@@ -871,6 +874,11 @@
    main_parts->AddParts(
        std::make_unique<ChromeBrowserMainExtraPartsSegmentationPlatform>());
  
@@ -34,7 +32,7 @@
  #include "chrome/browser/actor/actor_navigation_throttle.h"
  #include "chrome/browser/autocomplete/aim_eligibility_refresh_navigation_throttle.h"
  #include "chrome/browser/browser_process.h"
-@@ -378,6 +381,11 @@ void CreateAndAddChromeThrottlesForNavigation(
+@@ -379,6 +382,11 @@
    }
  #endif  // !BUILDFLAG(IS_ANDROID)
  
@@ -78,7 +76,7 @@
  #include "tools/json_schema_compiler/util.h"
  
  namespace extensions::declarative_net_request {
-@@ -252,12 +256,42 @@ std::vector<FileBackedRulesetSource> FileBackedRulesetSource::CreateStatic(
+@@ -252,12 +256,42 @@
    return sources;
  }
  
@@ -124,7 +122,7 @@
  }
 --- a/extensions/browser/api/declarative_net_request/file_backed_ruleset_source.h
 +++ b/extensions/browser/api/declarative_net_request/file_backed_ruleset_source.h
-@@ -152,6 +152,13 @@ class FileBackedRulesetSource : public RulesetSource {
+@@ -152,6 +152,13 @@
      kIncludeAll
    };
  
@@ -148,7 +146,7 @@
  #include "base/location.h"
  #include "base/logging.h"
  #include "base/memory/ptr_util.h"
-@@ -575,6 +576,7 @@ void RulesMonitorService::OnExtensionLoaded(
+@@ -576,6 +577,7 @@
  
    LoadRequestData load_data(extension->id(), extension->version(),
                              LoadRulesetRequestSource::kOnExtensionLoad);
@@ -156,7 +154,7 @@
    int expected_ruleset_checksum;
  
    PrefsHelper helper(*prefs_);
-@@ -601,6 +603,13 @@ void RulesMonitorService::OnExtensionLoaded(
+@@ -602,6 +604,13 @@
  
        if (!helper.GetStaticRulesetChecksum(extension->id(), source.id(),
                                             expected_ruleset_checksum)) {
@@ -170,7 +168,7 @@
          // This might happen on prefs corruption.
          LogLoadRulesetResult(LoadRulesetResult::kErrorChecksumNotFound);
          ruleset_failed_to_load = true;
-@@ -657,6 +666,12 @@ void RulesMonitorService::OnExtensionUnloaded(
+@@ -658,6 +667,12 @@
      return;
    }
  
@@ -183,7 +181,7 @@
    // If the extension is unloaded for any reason other than an update, the
    // unused rule allocation should not be kept for this extension the next
    // time its rulesets are loaded, as it is no longer "the first load after an
-@@ -986,6 +1001,10 @@ void RulesMonitorService::GetDisabledRuleIdsInternal(
+@@ -987,6 +1002,10 @@
  
  void RulesMonitorService::OnInitialRulesetsLoadedFromDisk(
      LoadRequestData load_data) {
@@ -194,7 +192,7 @@
    if (test_observer_) {
      test_observer_->OnRulesetLoadComplete(load_data.extension_id);
    }
-@@ -1299,6 +1318,24 @@ void RulesMonitorService::UpdateRulesetMatcher(
+@@ -1300,6 +1319,24 @@
    matcher->AddOrUpdateRuleset(std::move(ruleset_matcher));
  }
  
@@ -232,7 +230,7 @@
  #include "base/values.h"
  #include "extensions/browser/api/declarative_net_request/action_tracker.h"
  #include "extensions/browser/api/declarative_net_request/composite_matcher.h"
-@@ -77,6 +80,13 @@ class RulesMonitorService : public BrowserContextKeyedAPI,
+@@ -77,6 +80,13 @@
      virtual ~TestObserver() = default;
    };
  
@@ -246,7 +244,7 @@
    explicit RulesMonitorService(content::BrowserContext* browser_context);
    RulesMonitorService(const RulesMonitorService&) = delete;
    RulesMonitorService& operator=(const RulesMonitorService&) = delete;
-@@ -164,6 +174,17 @@ class RulesMonitorService : public BrowserContextKeyedAPI,
+@@ -164,6 +174,17 @@
  
    void SetObserverForTest(TestObserver* observer) { test_observer_ = observer; }
  
@@ -264,7 +262,7 @@
    bool HasAnyExtraHeadersMatcher() const {
      return ruleset_manager_.HasAnyExtraHeadersMatcher();
    }
-@@ -296,6 +317,12 @@ class RulesMonitorService : public BrowserContextKeyedAPI,
+@@ -296,6 +317,12 @@
    // Non-owned pointer.
    raw_ptr<TestObserver> test_observer_ = nullptr;
  

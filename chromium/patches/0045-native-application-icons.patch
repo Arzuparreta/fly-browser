@@ -163,32 +163,32 @@
  </dict>
 --- a/chrome/browser/profiles/profile_shortcut_manager_win.cc
 +++ b/chrome/browser/profiles/profile_shortcut_manager_win.cc
-@@ -78,7 +78,7 @@
- // Incrementing this number will cause profile icons to be regenerated on
- // profile startup (it should be incremented whenever the product/avatar icons
- // change, etc).
--const int kCurrentProfileIconVersion = 10;
-+const int kCurrentProfileIconVersion = 11;
+@@ -82,4 +82,8 @@
  
++// Fly renamed the product icons at version 11. Keep Chromium's later
++// invalidations when its own cache format changes.
++constexpr int kFlyProfileIconVersion = std::max(kCurrentProfileIconVersion, 11);
++
  bool disabled_for_unit_tests = false;
  bool disable_unpinning_for_unit_tests = false;
---- a/chrome/common/channel_info_posix.cc
-+++ b/chrome/common/channel_info_posix.cc
-@@ -121,10 +121,8 @@
- #if !BUILDFLAG(GOOGLE_CHROME_BRANDING)
- std::string GetDesktopName(base::Environment* env) {
--  // Fly: preserve development overrides and the installed desktop identity.
--  const auto name = env->GetVar("CHROME_DESKTOP");
--  if (name && !name->empty()) {
--    return *name;
--  }
-+  // Fly: Electron/Chromium parents can export their own CHROME_DESKTOP.
-+  // Fly must still match its installed desktop entry for Wayland app IDs,
-+  // X11 identity, default-browser registration and notification icons.
--  return "fly-browser.desktop";
-+  return version_info::nix::GetDesktopName(*env);
- }
- #else
+ bool disable_oop_shortcut_update_or_create_for_unit_tests = false;
+@@ -95,6 +99,6 @@
+   if (profile) {
+     profile->GetPrefs()->SetInteger(prefs::kProfileIconVersion,
+-                                    kCurrentProfileIconVersion);
++                                    kFlyProfileIconVersion);
+     profile->GetPrefs()->SetBoolean(
+         prefs::kProfileIconWin11Format,
+         base::win::GetVersion() >= base::win::Version::WIN11);
+@@ -1052,7 +1056,7 @@
+   if ((base::win::GetVersion() >= base::win::Version::WIN11 &&
+        !profile->GetPrefs()->GetBoolean(prefs::kProfileIconWin11Format)) ||
+       (profile->GetPrefs()->GetInteger(prefs::kProfileIconVersion) <
+-       kCurrentProfileIconVersion)) {
++       kFlyProfileIconVersion)) {
+     const base::FilePath profile_path = profile->GetPath();
+     // Ensure the profile's icon file has been created.
+     CreateOrUpdateProfileIcon(profile_path);
 --- a/base/version_info/nix/version_extra_utils.cc
 +++ b/base/version_info/nix/version_extra_utils.cc
 @@ -85,3 +85,14 @@

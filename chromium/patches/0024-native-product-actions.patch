@@ -8,25 +8,20 @@
      "//build/config/compiler:compiler_buildflags",
      "//chrome/browser:browser_process_platform_part",
      "//chrome/browser:buildflags",
---- a/chrome/browser/metrics/chrome_feature_list_creator.cc
-+++ b/chrome/browser/metrics/chrome_feature_list_creator.cc
-@@ -4,6 +4,8 @@
- 
- #include "chrome/browser/metrics/chrome_feature_list_creator.h"
- 
-+#include "fly/preferences/preferences_service.h"
+--- a/chrome/browser/metrics/chrome_metrics_services_manager_client.cc
++++ b/chrome/browser/metrics/chrome_metrics_services_manager_client.cc
+@@ -9,3 +9,5 @@
 +
- #include <memory>
- #include <utility>
- #include <vector>
-@@ -219,6 +221,10 @@
-   about_flags::ConvertFlagsToSwitches(&flags_storage,
-                                       base::CommandLine::ForCurrentProcess(),
-                                       flags_ui::kAddSentinels);
-+  // Fly product settings that only apply at process start (GPU, background
-+  // throttling, renderer process limit, reader view).
++#include "fly/preferences/preferences_service.h"
+ 
+ #include "base/check_op.h"
+ #include "base/command_line.h"
+@@ -193,4 +195,8 @@
+   CHECK(local_state, base::NotFatalUntil::M161);
++  // Both feature-list startup paths create metrics after converting about:flags
++  // and before evaluating switch-dependent features.
 +  fly::PreferencesService::ApplyStartupSwitches(
-+      *local_state_, *base::CommandLine::ForCurrentProcess());
++      *local_state, *base::CommandLine::ForCurrentProcess());
  }
  
- void ChromeFeatureListCreator::CreateNetworkTimeTracker() {
+ ChromeMetricsServicesManagerClient::~ChromeMetricsServicesManagerClient() =
