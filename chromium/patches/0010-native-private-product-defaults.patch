@@ -19,7 +19,7 @@
  #include "chrome/browser/prefs/browser_prefs.h"
  #include "chrome/browser/prefs/chrome_pref_service_factory.h"
  #include "chrome/browser/prefs/profile_pref_store_manager.h"
-@@ -29,9 +31,11 @@
+@@ -29,9 +32,11 @@
  #include "components/keyed_service/content/browser_context_dependency_manager.h"
  #include "components/keyed_service/core/simple_dependency_manager.h"
  #include "components/keyed_service/core/simple_keyed_service_factory.h"
@@ -31,7 +31,7 @@
  #include "components/supervised_user/core/browser/family_link_settings_service.h"
  #include "components/sync_preferences/pref_service_syncable.h"
  #include "components/variations/service/variations_service.h"
-@@ -77,6 +81,29 @@
+@@ -77,6 +82,29 @@
        pref_registry);
    BrowserContextDependencyManager::GetInstance()
        ->RegisterProfilePrefsForServices(pref_registry);
@@ -63,9 +63,7 @@
  std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefService(
 --- a/chrome/browser/profiles/BUILD.gn
 +++ b/chrome/browser/profiles/BUILD.gn
-@@ -657,6 +657,7 @@
-     "//components/embedder_support:user_agent",
-     "//components/enterprise/common/proto:connectors_proto",
+@@ -696,4 +696,5 @@
      "//components/keyed_service/content",
 +    "//components/password_manager/core/common",
      "//components/policy/core/browser",

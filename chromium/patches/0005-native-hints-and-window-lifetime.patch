@@ -1,9 +1,6 @@
 --- a/components/keep_alive_registry/keep_alive_types.h
 +++ b/components/keep_alive_registry/keep_alive_types.h
-@@ -98,6 +98,9 @@
- 
-   // c/b/win
-   ISOLATION_STATE_CHANGE,
+@@ -101,3 +101,6 @@
 +
 +  // Fly: keeps running while a workspace window replaces the last one.
 +  FLY_WINDOW,
@@ -12,10 +9,7 @@
  // Restart: Allow Chrome to restart when all the registered KeepAlives allow
 --- a/components/keep_alive_registry/keep_alive_types.cc
 +++ b/components/keep_alive_registry/keep_alive_types.cc
-@@ -103,6 +103,8 @@
-       return out << "FETCH_KEEPALIVE_REQUEST";
-     case KeepAliveOrigin::ISOLATION_STATE_CHANGE:
-       return out << "ISOLATION_STATE_CHANGE";
+@@ -106,3 +106,5 @@
 +    case KeepAliveOrigin::FLY_WINDOW:
 +      return out << "FLY_WINDOW";
    }

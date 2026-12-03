@@ -63,16 +63,23 @@
    if (is_win) {
 --- a/chrome/browser/notifications/notification_platform_bridge_linux.cc
 +++ b/chrome/browser/notifications/notification_platform_bridge_linux.cc
-@@ -882,7 +882,8 @@
-       return;
-     }
- 
--    std::string app_name(l10n_util::GetStringUTF8(IDS_PRODUCT_NAME));
-+    // Fly: notification servers show this name and match rules against it.
-+    std::string app_name("Fly");
- 
-     std::string app_icon(
-         data->files.has_logo
+@@ -1033,3 +1033,16 @@
++    // Chromium versions with per-web-app entries supply their own name,
++    // which can be empty to let the notification server choose it.
++    const bool uses_web_app_entry = []<typename Resources>(
++                                        const Resources& files) {
++      if constexpr (requires { files.web_app_desktop_entry; }) {
++        return !files.web_app_desktop_entry.empty();
++      }
++      return false;
++    }(data->files);
++    if (!uses_web_app_entry) {
++      app_name = "Fly";
++    }
++
+     dbus_utils::CallMethod<"susssasa{sv}i", "u">(
+         notification_proxy_, kFreedesktopNotificationsName, kMethodNotify,
+         base::BindOnce(&NotificationPlatformBridgeLinuxImpl::OnNotifyResponse,
 --- a/chrome/browser/shell_integration_linux.cc
 +++ b/chrome/browser/shell_integration_linux.cc
 @@ -471,7 +471,8 @@
@@ -87,22 +94,18 @@
  
 --- a/chrome/common/channel_info_posix.cc
 +++ b/chrome/common/channel_info_posix.cc
-@@ -118,4 +118,14 @@
+@@ -118,4 +118,10 @@
  #endif  // BUILDFLAG(IS_LINUX)
  
  #if BUILDFLAG(IS_LINUX)
 +#if !BUILDFLAG(GOOGLE_CHROME_BRANDING)
 +std::string GetDesktopName(base::Environment* env) {
-+  // Fly: preserve development overrides and the installed desktop identity.
-+  const auto name = env->GetVar("CHROME_DESKTOP");
-+  if (name && !name->empty()) {
-+    return *name;
-+  }
-+  return "fly-browser.desktop";
++  // Match Fly's installed desktop entry on every Linux desktop.
++  return version_info::nix::GetDesktopName(*env);
 +}
 +#else
  std::string GetDesktopName(base::Environment* env) {
-@@ -153,4 +163,5 @@
+@@ -153,4 +159,5 @@
  }
 +#endif  // !BUILDFLAG(GOOGLE_CHROME_BRANDING)
  #endif  // BUILDFLAG(IS_LINUX)
