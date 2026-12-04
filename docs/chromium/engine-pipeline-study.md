@@ -148,9 +148,9 @@ run duplicate long jobs against occupied roots just to obtain measurements.
   Beta never becomes the shipping pin merely to clear a warning.
 - Preserve strict scope/replay, independent review, full native acceptance,
   live freshness checks, all latest-head remote checks and safe issue closure.
-- Keep Claude Opus 5.5 high first and Codex Sol 6.1 high through the existing
-  configured proxy as the availability fallback. Rejected code/tests are not
-  a provider-fallback signal. Preserve logins and global T3/proxy settings.
+- Use the host's authenticated Codex CLI by default for proposals and
+  independent reviews. Leave Claude available by explicit provider selection
+  and preserve host logins and global T3 settings.
 - Keep engine roots isolated and leased. Control, native and release outputs
   have distinct configurations; their binaries cannot simply be exchanged.
 - Preserve owner worktrees, running sessions, profiles and incremental caches.

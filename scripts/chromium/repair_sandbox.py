@@ -14,6 +14,9 @@ import socket
 import subprocess
 import time
 
+CODEX_MODEL = 'gpt-6.1-sol'
+AGENT_EFFORT = 'high'
+
 
 class CodexQuotaUnavailable(RuntimeError):
     pass
@@ -154,10 +157,11 @@ def codex_options(workspace, upstream, writable, runtime_binary=None, editable_t
 def codex_runtime(codex, workspace, upstream, writable=True, editable_tests=()):
     """Probe the installed CLI's sandbox, including its native re-exec path.
     Do not weaken isolation if its version cannot enforce this profile."""
+    env = clean_environment(workspace / '.repair-runtime')
     options = codex_options(workspace, upstream, True, editable_tests=editable_tests)
     command = [codex, 'sandbox', '-P', 'fly-repair', '-C', str(workspace), *options,
                '--', '/usr/bin/true']
-    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
     binary = None
     if result.returncode:
         match = re.search(r'bwrap: execvp (/[^\n]+/codex): No such file or directory', result.stderr)
@@ -168,7 +172,7 @@ def codex_runtime(codex, workspace, upstream, writable=True, editable_tests=()):
             raise RuntimeError('Invalid Codex sandbox runtime')
         command = [codex, 'sandbox', '-P', 'fly-repair', '-C', str(workspace),
                    *codex_options(workspace, upstream, True, binary, editable_tests), '--', '/usr/bin/true']
-        subprocess.run(command, capture_output=True, text=True, check=True, timeout=30)
+        subprocess.run(command, env=env, capture_output=True, text=True, check=True, timeout=30)
     # Capability probing must prove denials, not just that the CLI accepts a
     # profile name (older CLIs could ignore unknown permission settings).
     canary = workspace.parent / '.host-sandbox-canary'
@@ -206,7 +210,7 @@ if pathlib.Path(adapter).parent.is_dir():
                    'true' if writable else 'false', f'/proc/{os.getpid()}/cmdline',
                    f'/proc/{os.getpid()}/environ']
         try:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
             if result.returncode:
                 raise RuntimeError('Codex isolation self-test failed: ' + result.stderr[-2000:])
         finally:
@@ -216,25 +220,25 @@ if pathlib.Path(adapter).parent.is_dir():
 
 
 def codex(codex, workspace, upstream, prompt, schema, output, log, writable, timeout=1200, editable_tests=(),
-          connection_options=(), client_environment=None):
+          client_environment=None):
     started = time.monotonic()
-    runtime = codex_runtime(codex, workspace, upstream, writable, editable_tests)
     (workspace / '.repair-runtime').mkdir(exist_ok=True)
+    runtime = codex_runtime(codex, workspace, upstream, writable, editable_tests)
     command = [codex, '--no-daemon', '-a', 'never', 'exec', '--ephemeral',
                '--ignore-user-config', '--ignore-rules', '--strict-config',
                '--disable', 'apps', '--disable', 'plugins', '--disable', 'multi_agent',
                '--disable', 'multi_agent_v2', '--disable', 'browser_use',
                '--disable', 'computer_use', '--disable', 'view_image',
+               '--disable', 'hooks', '--disable', 'shell_snapshot', '--disable', 'shell_snapshot_v2',
+               '-c', 'allow_login_shell=false',
                '-c', 'web_search="disabled"', '-c', 'plugins._default.enabled=false',
-               '--model', 'gpt-6.1-sol', '-c', 'model_reasoning_effort="high"',
-               *connection_options,
+               '-c', 'model_provider="openai"',
+               '--model', CODEX_MODEL, '-c', f'model_reasoning_effort="{AGENT_EFFORT}"',
                *codex_options(workspace, upstream, writable, runtime, editable_tests),
                '-C', str(workspace), '--output-schema', str(schema),
                '--output-last-message', str(output), '--json', '-']
     # Keep the user's selected Codex home for client auth, not for tool shells.
-    env = dict(client_environment) if client_environment is not None else clean_environment()
-    if os.environ.get('CODEX_HOME'):
-        env['CODEX_HOME'] = os.environ['CODEX_HOME']
+    env = client_environment if client_environment is not None else clean_environment()
     remaining = timeout - (time.monotonic() - started)
     if remaining < 1:
         raise RuntimeError('The bounded Codex phase exhausted its time budget during isolation checks')

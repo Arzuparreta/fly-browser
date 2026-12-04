@@ -36,6 +36,7 @@ permissions:
 
 env:
   FLY_ENGINE_AGENT_REPAIR: ${{ vars.FLY_ENGINE_AGENT_REPAIR || vars.FLY_ENGINE_CODEX_REPAIR || 'on' }}
+  FLY_ENGINE_REPAIR_PROVIDER: ${{ vars.FLY_ENGINE_REPAIR_PROVIDER || 'codex' }}
   FLY_ENGINE_REPAIR_RETRY: ${{ github.event.inputs.retry_repair || 'false' }}
 
 concurrency:
