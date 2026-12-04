@@ -912,20 +912,22 @@ void TabSidebar::SetBrowser(BrowserWindowInterface* browser) {
   // tab. Deleting the originating button during its own callback is unsafe.
   ScheduleRefresh();
 }
-class TabSidebar::CloseWatch : public content::WebContentsObserver {
+class TabSidebar::RowContentsObserver : public content::WebContentsObserver {
  public:
-  CloseWatch(content::WebContents* contents, base::RepeatingClosure cancelled)
-      : content::WebContentsObserver(contents),
-        cancelled_(std::move(cancelled)) {}
-  // The page answered "stay": Chromium clears the close mark in the same
-  // call, before the posted refresh runs.
+  RowContentsObserver(content::WebContents* contents,
+                      base::RepeatingClosure refresh)
+      : content::WebContentsObserver(contents), refresh_(std::move(refresh)) {}
+
+  // Chromium clears the close mark before the posted refresh runs.
   void BeforeUnloadFired(bool proceed) override {
     if (!proceed)
-      cancelled_.Run();
+      refresh_.Run();
   }
 
+  void DidUpdateAudioMutingState(bool) override { refresh_.Run(); }
+
  private:
-  base::RepeatingClosure cancelled_;
+  base::RepeatingClosure refresh_;
 };
 
 void TabSidebar::ScheduleRefresh() {
@@ -1036,6 +1038,9 @@ void TabSidebar::Refresh() {
       auto* view = rows_->AddChildView(std::move(row));
       auto& data = tab_rows_.try_emplace(contents).first->second;
       data.contents = contents->GetWeakPtr();
+      data.contents_observer = std::make_unique<RowContentsObserver>(
+          contents, base::BindRepeating(&TabSidebar::ScheduleRowRefresh,
+                                        weak_factory_.GetWeakPtr(), contents));
       data.view = view;
       for (auto* control :
            {static_cast<views::View*>(view), static_cast<views::View*>(select),
@@ -1086,13 +1091,6 @@ bool TabSidebar::UpdateRow(content::WebContents* contents, int i) {
   // Chromium marks a tab closed by the user until it goes away, and clears
   // the mark when its page cancels the close.
   state.closing = contents->GetClosedByUserGesture();
-  if (state.closing && !row.close_watch) {
-    row.close_watch = std::make_unique<CloseWatch>(
-        contents, base::BindRepeating(&TabSidebar::ScheduleRowRefresh,
-                                      weak_factory_.GetWeakPtr(), contents));
-  } else if (!state.closing) {
-    row.close_watch.reset();
-  }
   if (const auto split = model_->GetSplitForTab(i)) {
     const auto tabs = model_->GetSplitData(*split)->ListTabs();
     for (size_t pane = 0; pane < tabs.size(); ++pane) {

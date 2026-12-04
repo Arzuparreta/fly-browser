@@ -119,7 +119,7 @@ class TabSidebar : public views::View,
   class RailMarks;
   class Numbers;
   enum class RowAction { kSelect, kClose, kPin, kMute };
-  class CloseWatch;
+  class RowContentsObserver;
   base::RepeatingClosure state_changed_;
   void Refresh();
   void PostRefresh();
@@ -148,7 +148,7 @@ class TabSidebar : public views::View,
     base::CallbackListSubscription audible_subscription;
     // Watches a tab whose close waits for its page; a cancelled close
     // restores the row.
-    std::unique_ptr<CloseWatch> close_watch;
+    std::unique_ptr<RowContentsObserver> contents_observer;
   };
   std::map<content::WebContents*, Row> tab_rows_;
   std::unique_ptr<SidebarTabMenu> context_menu_;
