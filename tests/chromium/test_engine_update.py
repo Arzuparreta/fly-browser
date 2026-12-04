@@ -755,7 +755,8 @@ class MoveTests(unittest.TestCase):
                 raise AssertionError('move fetched a revision that was already present')
             return subprocess.run(args, cwd=cwd, check=True, text=True,
                                   capture_output=True).stdout.strip()
-        self.commands.append(args[:2])
+        # Track the hook command inside the runner's temporary mount wrapper.
+        self.commands.append(args[args.index('--') + 1:] if args[0] == 'bwrap' else args[:2])
         if args[:2] == ['gclient', 'revinfo']:
             Path(args[-1]).write_text(json.dumps({'src': {'url': SRC_URL, 'rev': self.new_rev}}))
         return ''

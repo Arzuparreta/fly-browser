@@ -335,32 +335,24 @@ disabled only in the isolated runtime, leaving the host's configuration intact.
 ### Shared agent policy for code/API repairs
 
 The update, validation and release pipeline consists of repository scripts and
-GitHub Actions; it does not depend on the agent supervising it. Any configured
-T3 Code agent can run the documented maintenance task. Stable and Beta use the
-same repair controller, `scripts/chromium/agent_repair.py`, and the same policy
-for both author proposals and independent reviews:
+GitHub Actions. Any supervising agent can run the documented maintenance task.
+Stable and Beta use the same repair controller, `scripts/chromium/agent_repair.py`.
+By default, it uses **Codex Sol 6.1, high** for both author proposals and
+independent reviews through the host's existing Codex CLI login. Set
+`FLY_ENGINE_REPAIR_PROVIDER=claude` in the runner's repository variables or
+local environment to use **Claude Opus 5.5, high** with its existing host login.
 
-1. **Claude Opus 5.5, high**, using the existing Claude Code session configured
-   on the host/T3.
-2. If Claude reports a quota or availability failure, **Codex Sol 6.1, high**,
-   using T3's existing Codex provider connection and the existing CLIProxyAPI
-   route for the owner's two Codex accounts. The proxy owns account routing;
-   Fly never copies tokens or selects a single account behind it.
+The Codex client uses the standard OpenAI provider and selects its login home
+from `CODEX_HOME`, an optional T3 home path, or `~/.codex`. It ignores user
+configuration and rules for the repair invocation. Tool shells have a private
+HOME and a restricted environment. Global provider settings and credentials stay
+on the host.
 
-The controller preserves connection/authentication configuration while excluding
-user/project tools, hooks, plugins and commands from repair executions. Ignoring
-user tools must not silently discard the proxy endpoint and fall back to a
-personal default Codex login. Claude currently uses its existing Claude Code
-login; it does not require moving that login into the Codex proxy.
-No global T3, proxy, model-default or authentication configuration is changed.
-
-Only explicit client quota/availability failures trigger the alternative
-provider. A blocked proposal, rejected review, malformed result, isolation
-failure, compilation error or failing test is never an excuse to seek a more
-favourable verdict from another model. A partially written proposal is restored
-to its exact starting state before another provider is tried. Evidence records
-which provider, exact model and effort actually completed each role. If both
-providers are unavailable, the validation defers and the issue/PR stays open.
+If the selected client reports a quota or availability failure, validation
+defers and the issue or PR stays open. The controller discards the disposable
+proposal and records the selected provider, exact model, effort and outcome.
+A blocked proposal, rejected review or failed validation also leaves the repair
+unapproved.
 
 Each proposal has a disposable Git worktree and independent object store.
 Agent tools see public upstream sources read-only, scoped Fly source writes and
@@ -414,19 +406,18 @@ the normal release gates.
 
 Cost, isolation and recovery controls:
 
-- At most two logical proposals per Chromium input/target in 24 hours. Each
-  author/review phase has one shared time budget across its provider fallback;
-  native phases and the whole repair job also have bounded durations.
+- At most two logical proposals per Chromium input/target in 24 hours. The
+  author and review each have a time budget. Native phases and the whole
+  repair job also have bounded durations.
 - State lives in `~/.cache/fly-engine-repair` (override
   `FLY_ENGINE_REPAIR_STATE`). `retry_repair=true` permits a fresh bounded pair
   for that workflow run; it does not weaken scope/review/test requirements.
 - Set `FLY_ENGINE_AGENT_REPAIR=off` to stop model usage. The old
   `FLY_ENGINE_CODEX_REPAIR` setting/entry point remains a compatibility alias.
   Detection and exact context-only repair continue while models are disabled.
-- The host needs its configured Claude/Codex clients, existing provider logins,
-  the Codex proxy, Linux namespaces and bubblewrap. Optional T3 provider binary
-  and home paths are read from the existing T3 settings. No credentials belong
-  in the repository or repair prompts.
+- The host needs the selected CLI, its existing login, Linux namespaces and
+  bubblewrap. Optional T3 provider binary and home paths come from the existing
+  T3 settings. Keep credentials out of the repository and repair prompts.
 - Engine roots remain selectable through `FLY_ENGINE_ROOT`,
   `FLY_ENGINE_CANDIDATE_ROOT` and `FLY_ENGINE_REPAIR_ROOT`; they must be separate,
   non-nested and external to the Fly repository. An unowned existing repair

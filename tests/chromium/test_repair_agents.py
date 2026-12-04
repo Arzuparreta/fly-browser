@@ -1,8 +1,7 @@
-"""Provider policy, connection preservation and shared isolated tool contract."""
+"""Provider selection, direct Codex login and shared isolated tool contract."""
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -31,55 +30,37 @@ class PolicyTests(unittest.TestCase):
         return repair_agents.run(self.workspace, [], 'task', self.schema, self.output,
                                  self.log, writable, 120)
 
-    def test_exact_models_effort_and_claude_preference(self):
-        self.assertEqual(repair_agents.POLICY, [('claude', 'claude-opus-5-5', 'high'),
-                                              ('codex', 'gpt-6.1-sol', 'high')])
-        with patch.object(repair_agents, 'claude', return_value={'approved': True}) as claude, \
-                patch.object(repair_sandbox, 'codex') as codex:
+    @patch.dict(os.environ, {'FLY_ENGINE_REPAIR_PROVIDER': ''})
+    def test_default_codex_can_author_and_independently_review(self):
+        client_env = {'CODEX_HOME': '/login'}
+        with patch.object(repair_agents, 'claude') as claude, \
+                patch.object(repair_agents, 'codex_client', return_value=('codex', client_env)), \
+                patch.object(repair_sandbox, 'codex', side_effect=[
+                    {'result': 'repaired'}, {'approved': True}]) as codex:
+            self.assertEqual(self.run_agent(writable=True), {'result': 'repaired'})
             self.assertEqual(self.run_agent(), {'approved': True})
+        claude.assert_not_called()
+        self.assertEqual([call.args[7] for call in codex.call_args_list], [True, False])
+        self.assertEqual(codex.call_args.kwargs['client_environment'], client_env)
+        self.assertEqual(json.loads(self.output.with_suffix('.agent.json').read_text()), [
+            {'provider': 'codex', 'model': 'gpt-6.1-sol', 'effort': 'high', 'result': 'completed'}])
+
+    @patch.dict(os.environ, {'FLY_ENGINE_REPAIR_PROVIDER': 'claude'})
+    def test_explicit_claude_review_keeps_its_verdict(self):
+        verdict = {'approved': False, 'findings': ['lost desktop identity']}
+        with patch.object(repair_agents, 'claude', return_value=verdict) as claude, \
+                patch.object(repair_sandbox, 'codex') as codex:
+            self.assertEqual(self.run_agent(), verdict)
         claude.assert_called_once()
         codex.assert_not_called()
 
-    def test_quota_fallback_discards_partial_proposal_and_preserves_modes(self):
-        source = self.workspace / 'adapter.cc'
-        source.write_text('original')
-        source.chmod(0o755)
-        extra = self.workspace / 'unapproved.cc'
-        nested_git = self.workspace / 'chromium/overlay/fly/.git/config'
-        def quota(*args):
-            source.write_text('partial Claude proposal')
-            extra.write_text('unapproved addition')
-            args[5].write_text(json.dumps({'type': 'result', 'is_error': True,
-                                         'result': "You've hit your limit"}))
-            nested_git.parent.mkdir(parents=True)
-            nested_git.write_text('unapproved nested repository')
-            raise repair_agents.AgentUnavailable('Claude usage limit')
-        def fallback(*args, **kwargs):
-            self.assertEqual(source.read_text(), 'original')
-            self.assertTrue(source.stat().st_mode & 0o111)
-            self.assertFalse(extra.exists())
-            self.assertFalse(nested_git.exists())
-            self.assertEqual(kwargs['connection_options'], ['trusted-proxy'])
-            return {'result': 'repaired'}
-        with patch.object(repair_agents, 'claude', side_effect=quota), \
-                patch.object(repair_agents, 'codex_connection', return_value=('codex', ['trusted-proxy'], {})), \
-                patch.object(repair_sandbox, 'codex', side_effect=fallback):
-            self.assertEqual(self.run_agent(writable=True), {'result': 'repaired'})
-        records = json.loads(self.output.with_suffix('.agent.json').read_text())
-        self.assertEqual([record['provider'] for record in records], ['claude', 'codex'])
-
-    def test_rejected_review_never_asks_another_provider_for_approval(self):
-        verdict = {'approved': False, 'findings': ['lost desktop identity']}
-        with patch.object(repair_agents, 'claude', return_value=verdict), \
-                patch.object(repair_sandbox, 'codex') as codex:
-            self.assertEqual(self.run_agent(), verdict)
-        codex.assert_not_called()
-
-    def test_transport_or_schema_bug_does_not_silently_change_provider(self):
-        with patch.object(repair_agents, 'claude', side_effect=RuntimeError('Unexpected exposed tool')), \
-                patch.object(repair_sandbox, 'codex') as codex, \
-                self.assertRaisesRegex(RuntimeError, 'Unexpected exposed tool'):
+    @patch.dict(os.environ, {'FLY_ENGINE_REPAIR_PROVIDER': 'unconfigured'})
+    def test_invalid_provider_is_rejected_before_agent_launch(self):
+        with patch.object(repair_agents, 'claude') as claude, \
+                patch.object(repair_agents, 'codex_client') as codex, \
+                self.assertRaisesRegex(RuntimeError, 'FLY_ENGINE_REPAIR_PROVIDER'):
             self.run_agent()
+        claude.assert_not_called()
         codex.assert_not_called()
 
     def test_tool_inventory_failure_takes_precedence_over_quota(self):
@@ -97,6 +78,7 @@ class PolicyTests(unittest.TestCase):
                 self.assertRaises(repair_agents.AgentUnavailable):
             repair_agents.claude_call([], self.workspace, self.log, 60, {}, 'task')
 
+    @patch.dict(os.environ, {'FLY_ENGINE_REPAIR_PROVIDER': 'claude'})
     def test_reviewer_never_inherits_author_scratch_home(self):
         scratch = self.workspace / '.repair-runtime/.local/lib/python/site-packages'
         scratch.mkdir(parents=True)
@@ -105,12 +87,15 @@ class PolicyTests(unittest.TestCase):
             self.run_agent()
         self.assertFalse(scratch.exists())
 
-    def test_unavailable_clients_defer_without_a_third_provider(self):
-        with patch.object(repair_agents, 'claude', side_effect=repair_agents.AgentUnavailable('No Claude quota')), \
-                patch.object(repair_agents, 'codex_connection', side_effect=repair_agents.AgentUnavailable('No proxy')), \
+    @patch.dict(os.environ, {'FLY_ENGINE_REPAIR_PROVIDER': 'codex'})
+    def test_unavailable_codex_defers_without_calling_claude(self):
+        with patch.object(repair_agents, 'claude') as claude, \
+                patch.object(repair_agents, 'codex_client', side_effect=repair_agents.AgentUnavailable('No CLI')), \
                 self.assertRaises(repair_agents.AgentUnavailable):
             self.run_agent()
-        self.assertEqual(len(json.loads(self.log.read_text())['attempts']), 2)
+        claude.assert_not_called()
+        attempts = json.loads(self.log.read_text())['attempts']
+        self.assertEqual([(item['provider'], item['result']) for item in attempts], [('codex', 'unavailable')])
 
     def test_explicitly_disabled_t3_provider_is_unavailable(self):
         settings = self.root / 'userdata/settings.json'
@@ -121,6 +106,7 @@ class PolicyTests(unittest.TestCase):
                 self.assertRaisesRegex(repair_agents.AgentUnavailable, 'disabled'):
             repair_agents.t3_provider('claudeAgent')
 
+    @patch.dict(os.environ, {'FLY_ENGINE_REPAIR_PROVIDER': 'claude'})
     def test_previous_result_and_client_failure_cannot_satisfy_a_new_run(self):
         self.output.write_text('{"approved":true}')
         self.output.with_suffix('.agent.json').write_text('[]')
@@ -144,36 +130,33 @@ class PolicyTests(unittest.TestCase):
                                        'message': {'content': [{'text': 'Limit reached'}]}}))
         self.assertIn('rate_limit', repair_agents.unavailable(self.log, 'claude'))
 
-    def test_existing_proxy_connection_is_preserved_without_loading_user_tools(self):
-        (self.root / 'config.toml').write_text('''model_provider = "proxy"
-[model_providers.proxy]
-name = "Existing dual-account proxy"
-base_url = "http://127.0.0.1:8317/v1"
-wire_api = "responses"
-requires_openai_auth = true
-http_headers = { Authorization = "Bearer private-fixture" }
-''')
-        with patch.dict(os.environ, {'CODEX_HOME': str(self.root)}), \
-                patch.object(repair_agents, 't3_provider', return_value={'binaryPath': '/installed/codex'}), \
+    def test_direct_login_is_used_only_by_the_codex_client(self):
+        profile = {'binaryPath': '/installed/codex', 'homePath': str(self.root / 'profile')}
+        with patch.dict(os.environ, {'CODEX_HOME': str(self.root), 'GH_TOKEN': 'fixture',
+                                     'OPENAI_API_KEY': 'fixture', 'SSH_AUTH_SOCK': '/fixture'}), \
+                patch.object(repair_agents, 't3_provider', return_value=profile), \
                 patch.object(repair_agents.shutil, 'which', return_value='/installed/codex'):
-            binary, options, env = repair_agents.codex_connection()
+            binary, env = repair_agents.codex_client()
         self.assertEqual(binary, '/installed/codex')
-        self.assertIn('model_provider="proxy"', options)
-        self.assertIn('model_providers.proxy.base_url="http://127.0.0.1:8317/v1"', options)
-        self.assertNotIn('private-fixture', ' '.join(options))
-        self.assertIn('model_providers.proxy.env_http_headers={"Authorization"="FLY_REPAIR_CLIENT_HEADER_0"}', options)
-        self.assertEqual(env['FLY_REPAIR_CLIENT_HEADER_0'], 'Bearer private-fixture')
         self.assertEqual(env['CODEX_HOME'], str(self.root))
+        self.assertFalse({'GH_TOKEN', 'OPENAI_API_KEY', 'SSH_AUTH_SOCK'} & env.keys())
         with patch.object(repair_sandbox, 'codex_runtime', return_value=None), \
                 patch.object(repair_sandbox, 'run') as run:
             self.output.write_text('{"approved":true}')
             repair_sandbox.codex(binary, self.workspace, [], 'task', self.schema, self.output,
-                self.log, False, connection_options=options, client_environment=env)
+                                 self.log, False, client_environment=env)
         command = run.call_args.args[0]
+        self.assertEqual(run.call_args.args[4]['CODEX_HOME'], str(self.root))
         self.assertIn('--ignore-user-config', command)
+        self.assertIn('--ephemeral', command)
+        self.assertIn('allow_login_shell=false', command)
+        self.assertIn('shell_environment_policy.inherit="none"', command)
+        tool_environment = next(arg for arg in command if arg.startswith('shell_environment_policy.set='))
+        self.assertIn(str(self.workspace / '.repair-runtime'), tool_environment)
+        self.assertNotIn('CODEX_HOME', tool_environment)
         self.assertEqual(command[command.index('--model') + 1], 'gpt-6.1-sol')
         self.assertIn('model_reasoning_effort="high"', command)
-        self.assertIn('model_provider="proxy"', command)
+        self.assertIn('model_provider="openai"', command)
 
 
 class SharedToolTests(unittest.TestCase):

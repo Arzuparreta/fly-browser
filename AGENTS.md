@@ -105,8 +105,9 @@
   `engine_update.py status` alone cannot establish that no work is pending.
   The workflow detects Beta conflicts and opens an issue, then attempts exact
   context-only repairs, then bounded coding-agent API/code repairs in isolation.
-  Repair policy is shared: Claude Opus 5.5 high first, then Codex Sol 6.1 high
-  through the existing dual-account proxy if Claude is unavailable.
+  Any agent can invoke the controller. It uses Codex Sol 6.1 high by default
+  for proposals and independent reviews, through the host's existing Codex
+  CLI login. Set `FLY_ENGINE_REPAIR_PROVIDER=claude` to opt in to Claude.
   Semantic repairs require independent review, strict replay and native
   control/Fly builds and unit/browser tests on Stable and Beta before merge.
   A blocked repair leaves the issue open; a green workflow alone is not proof
