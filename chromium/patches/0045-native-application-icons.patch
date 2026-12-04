@@ -165,9 +165,9 @@
 +++ b/chrome/browser/profiles/profile_shortcut_manager_win.cc
 @@ -82,4 +82,8 @@
  
-+// Fly renamed the product icons at version 11. Keep Chromium's later
-+// invalidations when its own cache format changes.
-+constexpr int kFlyProfileIconVersion = std::max(kCurrentProfileIconVersion, 11);
++// Reserve one additional cache version for Fly's product icons so each
++// Chromium cache invalidation still regenerates Fly's icons.
++constexpr int kFlyProfileIconVersion = kCurrentProfileIconVersion + 1;
 +
  bool disabled_for_unit_tests = false;
  bool disable_unpinning_for_unit_tests = false;
