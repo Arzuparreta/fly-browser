@@ -42,8 +42,24 @@ class TabRowView;
 // favicon on the collapsed rail's centre line and the text past its edge. The
 // expanded row surfaces, the rail's 28 x 40px tiles and the rail's pin and
 // audio marks are separate layers that crossfade.
+// The sidebar refresh does not need the tab identity. Match the upstream
+// callback's signature whether it supplies a tab and index or just a handle.
+template <typename Sidebar, typename Signature>
+class TabSidebarPinObserver;
+
+template <typename Sidebar, typename... Args>
+class TabSidebarPinObserver<Sidebar, void (TabStripModelObserver::*)(Args...)>
+    : public TabStripModelObserver {
+ public:
+  void OnTabPinnedStateChanged(Args...) override {
+    static_cast<Sidebar*>(this)->ScheduleRefresh();
+  }
+};
+
 class TabSidebar : public views::View,
-                   public TabStripModelObserver,
+                   public TabSidebarPinObserver<
+                       TabSidebar,
+                       decltype(&TabStripModelObserver::OnTabPinnedStateChanged)>,
                    public views::ContextMenuController {
  public:
   METADATA_HEADER(TabSidebar, views::View)
@@ -93,7 +109,6 @@ class TabSidebar : public views::View,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override;
   void OnTabChangedAt(tabs::TabInterface* tab, TabChangeType type) override;
-  void OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) override;
   void OnTabStripModelDestroyed(TabStripModel* model) override;
   // Rereads the tabs soon, e.g. after a close request that a page's unload
   // handlers may hold back.

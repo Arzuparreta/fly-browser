@@ -1328,9 +1328,6 @@ void TabSidebar::OnTabStripModelChanged(
 void TabSidebar::OnTabChangedAt(tabs::TabInterface* tab, TabChangeType) {
   ScheduleRowRefresh(tab->GetContents());
 }
-void TabSidebar::OnTabPinnedStateChanged(tabs::TabInterface*, int) {
-  ScheduleRefresh();
-}
 void TabSidebar::OnTabStripModelDestroyed(TabStripModel*) {
   ++context_generation_;
   context_menu_.reset();
