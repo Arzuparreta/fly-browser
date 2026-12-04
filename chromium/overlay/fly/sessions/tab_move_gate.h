@@ -37,6 +37,17 @@ class ScopedTabMoveGate : public content::WebContentsObserver {
   base::WeakPtrFactory<ScopedTabMoveGate> weak_factory_{this};
 };
 
+// Chromium changed the close-cancellation observer from a tab pointer to a
+// handle. Send the form expected by the compiled observer interface.
+template <typename Observer, typename Tab>
+void NotifyTabCloseCancelled(Observer& observer, Tab* tab) {
+  if constexpr (requires { observer.OnTabCloseCancelled(tab); }) {
+    observer.OnTabCloseCancelled(tab);
+  } else {
+    observer.OnTabCloseCancelled(tab->GetHandle());
+  }
+}
+
 bool HasNativeTabMoveGate(content::WebContents* source);
 bool ValidateNativeTabMoveClose(content::WebContents* source);
 // No registered move means normal native close behavior.
