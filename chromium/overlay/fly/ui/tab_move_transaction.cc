@@ -237,8 +237,15 @@ void TabMoveTransaction::DidStartNavigation(content::NavigationHandle* handle) {
 void TabMoveTransaction::WebContentsDestroyed() {
   ScheduleFinish(committed_);
 }
-void TabMoveTransaction::OnTabCloseCancelled(const tabs::TabInterface* tab) {
-  if (source_ && tab->GetContents() == source_.get())
+void TabMoveTransaction::OnTabCloseCancelled(TabCloseCancelledTab tab) {
+  const auto* cancelled_tab = [](auto value) -> const tabs::TabInterface* {
+    if constexpr (requires { value.Get(); }) {
+      return value.Get();
+    } else {
+      return value;
+    }
+  }(tab);
+  if (source_ && cancelled_tab && cancelled_tab->GetContents() == source_.get())
     ScheduleFinish(false);
 }
 void TabMoveTransaction::OnTabStripModelDestroyed(TabStripModel*) {

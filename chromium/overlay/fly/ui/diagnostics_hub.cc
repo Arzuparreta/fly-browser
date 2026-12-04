@@ -10,7 +10,12 @@
 #include "base/files/file_util.h"
 #include "base/i18n/time_formatting.h"
 #include "base/json/json_writer.h"
+// Chromium moved memory pressure signaling into MemoryPressureSource.
+#if __has_include("base/memory/memory_pressure_listener.h")
 #include "base/memory/memory_pressure_listener.h"
+#else
+#include "base/memory_coordinator/memory_pressure_source.h"
+#endif
 #include "base/path_service.h"
 #include "base/process/process.h"
 #include "base/process/process_metrics.h"
@@ -517,8 +522,13 @@ void DiagnosticsHub::BuildProcesses(views::View* pane) {
             base::BindRepeating(
                 [](base::WeakPtr<DiagnosticsHub> hub) {
                   // Asks every process to release what it can.
+#if __has_include("base/memory/memory_pressure_listener.h")
                   base::MemoryPressureListener::NotifyMemoryPressure(
                       base::MEMORY_PRESSURE_LEVEL_CRITICAL);
+#else
+                  base::SetMemoryPressureLevel(
+                      base::MEMORY_PRESSURE_LEVEL_CRITICAL);
+#endif
                   if (hub)
                     hub->Sample();
                 },

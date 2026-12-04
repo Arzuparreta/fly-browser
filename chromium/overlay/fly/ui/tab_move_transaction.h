@@ -19,6 +19,12 @@ class ScopedProfileKeepAlive;
 namespace fly {
 class ScopedTabMoveGate;
 
+template <typename Argument>
+Argument TabCloseCancelledArgument(void (TabStripModelObserver::*)(Argument));
+
+using TabCloseCancelledTab = decltype(
+    TabCloseCancelledArgument(&TabStripModelObserver::OnTabCloseCancelled));
+
 // Prepares the destination profile without navigating it. A scoped native-close
 // gate commits a fresh destination WebContents only after native beforeunload
 // decisions, immediately before source detachment. No live contents, opener,
@@ -41,7 +47,7 @@ class TabMoveTransaction : public content::WebContentsObserver,
   void BeforeUnloadDialogCancelled() override;
   void DidStartNavigation(content::NavigationHandle* handle) override;
   void WebContentsDestroyed() override;
-  void OnTabCloseCancelled(const tabs::TabInterface* tab) override;
+  void OnTabCloseCancelled(TabCloseCancelledTab tab) override;
   void OnTabStripModelDestroyed(TabStripModel* model) override;
 
  private:

@@ -42,7 +42,7 @@
 +    if (!fly::CommitNativeTabMove(closing_contents)) {
 +      closing_contents->SetClosedByUserGesture(false);
 +      for (auto& observer : observers_) {
-+        observer.OnTabCloseCancelled(GetTabAtIndex(current_index));
++        fly::NotifyTabCloseCancelled(observer, GetTabAtIndex(current_index));
 +      }
 +      closed_all = false;
 +      continue;
