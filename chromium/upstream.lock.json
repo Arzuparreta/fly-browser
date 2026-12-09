@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "resolved_at": "2026-12-02T03:30:17.097019+00:00",
+  "resolved_at": "2026-12-09T11:57:20.463899+00:00",
   "release_source": "https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Linux&num=1",
   "channel": "Stable",
   "platform": "Linux",
-  "release_time": 1796154166722,
-  "engine_version": "158.0.8127.107",
+  "release_time": 1796759229111,
+  "engine_version": "159.0.8154.58",
   "chromium": {
     "url": "https://chromium.googlesource.com/chromium/src.git",
-    "revision": "03768130ff041b65ae5b9ec12e4f1902756ffb44",
-    "deps_sha256": "8cd97bf5d05e75580f6e69d24ddbd8cb2a53570e05ff4f58950fd02332c511dc"
+    "revision": "dddaafb376caed960222ec039fe068737c3bb2db",
+    "deps_sha256": "f002896573e158c74d9fc53fb7fe33e099f352b3cc10bc8855531ef6be33ea7a"
   },
   "depot_tools": {
     "url": "https://chromium.googlesource.com/chromium/tools/depot_tools.git",
-    "revision": "af771c7c1bf7ad25850d41a535bf476415101f4a"
+    "revision": "a3d64b95060cc249bf65843c0fc9693a0f267bf5"
   }
 }
