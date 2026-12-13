@@ -578,6 +578,21 @@ class VendoredDependencyTests(unittest.TestCase):
         engine.verify_checkout(self.dependency, {'url': current['src/vendor']['url'],
                                                  'revision': current['src/vendor']['rev']})
 
+    def test_overridden_gitlink_no_longer_managed_by_deps_is_preserved(self):
+        child, previous, current = self.nested_case(keep_gitlink=True)
+        # Simulate gclient overriding the nested gitlink to another commit than
+        # the parent tree's recorded 160000 entry, then dropping it from DEPS.
+        override_rev = commit(child, {'file.cc': 'deps override source\n'}, 'deps override')
+        previous['src/vendor/child']['rev'] = override_rev
+        git(self.dependency, 'checkout', '--quiet', '--detach', current['src/vendor']['rev'])
+        engine_update.retire_nested_dependencies(self.root, previous, current)
+        self.assertTrue(child.is_dir())
+        self.assertEqual(list(child.iterdir()), [])
+        backup = next((self.root / 'evidence/retired-dependencies').glob('*/src/vendor/child/file.cc'))
+        self.assertEqual(backup.read_text(), 'deps override source\n')
+        engine.verify_checkout(self.dependency, {'url': current['src/vendor']['url'],
+                                                 'revision': current['src/vendor']['rev']})
+
     def test_nested_checkout_is_prepared_before_recursive_dependency_fetch(self):
         child, previous, current = self.nested_case()
         real = engine.run
