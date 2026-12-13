@@ -311,7 +311,10 @@ def retire_vendored_dependencies(root, old, new, parent='src', inventory=None, d
         previous = engine.git(source, 'ls-tree', old['revision'], '--', path)
         target = engine.git(source, 'ls-tree', new['revision'], '--', path)
         unmanaged_link = target.startswith('160000 commit ') and desired is not None and name not in desired
-        old_link = previous.startswith('160000 commit ' + pin['rev'] + '\t')
+        # gclient's inherited DEPS variables can override a nested gitlink, so
+        # the parent tree's recorded commit may differ from the checked-out pin;
+        # verify_checkout below still validates the checkout against pin['rev'].
+        old_link = previous.startswith('160000 commit ') and previous.endswith('\t' + path)
         deps_only = not previous and (bool(target) or (desired is not None and name not in desired))
         if not (old_link or deps_only) or (target.startswith('160000 commit ') and not unmanaged_link):
             continue
@@ -351,8 +354,9 @@ def retire_vendored_dependencies(root, old, new, parent='src', inventory=None, d
 def retire_nested_dependencies(root, previous, current):
     for parent, old in previous.items():
         new = current.get(parent)
+        has_removed_child = any(name.startswith(parent + '/') and name not in current for name in previous)
         if (not new or not old.get('rev') or not new.get('rev') or
-                old['rev'] == new['rev'] or
+                (old['rev'] == new['rev'] and not has_removed_child) or
                 not any(name.startswith(parent + '/') for name in previous)):
             continue
         directory = native.checked_path(root, parent)
