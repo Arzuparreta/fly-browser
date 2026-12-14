@@ -150,7 +150,9 @@ if (is_linux || is_win) {
   ]
   fly_browser_tests_deps += [
     "//build:branding_buildflags",
+    "//chrome/browser/ui/views/user_education",
     "//chrome/common:channel_info",
+    "//components/feature_engagement/public:feature_constants",
     "//ui/snapshot",
     "//chrome/browser/favicon",
     "//components/favicon/core",

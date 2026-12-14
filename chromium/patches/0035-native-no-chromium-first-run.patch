@@ -94,3 +94,55 @@
      return;
    }
  
+--- a/chrome/browser/user_education/user_education_service_factory.cc
++++ b/chrome/browser/user_education/user_education_service_factory.cc
+@@ -138,6 +138,13 @@
+     return false;
+   }
+ 
++  // Fly: native Fly hides Chromium's toolbar and tab strip, and does not
++  // register stock browser accelerators; Chromium's IPH promos, tutorials and
++  // New badges do not apply to Fly windows.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("fly-native")) {
++    return false;
++  }
++
+   // If `--no-first-run` is enabled and we have not put IPH into test mode, User
+   // Education is not eligible. (No FRE implies no startup bubbles, which
+   // precludes any IPH that might show, as it may be used for performance
+--- a/chrome/browser/ui/views/user_education/browser_help_bubble.cc
++++ b/chrome/browser/ui/views/user_education/browser_help_bubble.cc
+@@ -229,6 +229,9 @@
+ 
+   const std::u16string accelerator_text =
+       GetFocusBubbleAcceleratorText(accelerator_provider);
++  if (accelerator_text.empty()) {
++    return std::u16string();
++  }
+ 
+   // Present the user with the full help bubble navigation shortcut.
+   auto* const anchor_view = anchor_element->AsA<views::TrackedElementViews>();
+@@ -253,6 +256,9 @@
+     const ui::AcceleratorProvider* accelerator_provider) {
+   const std::u16string accelerator_text =
+       GetFocusBubbleAcceleratorText(accelerator_provider);
++  if (accelerator_text.empty()) {
++    return std::u16string();
++  }
+   return l10n_util::GetStringFUTF16(IDS_FOCUS_HELP_BUBBLE_TUTORIAL_DESCRIPTION,
+                                     accelerator_text);
+ }
+@@ -269,7 +275,12 @@
+ #else
+   static const auto kAccelerator = IDC_FOCUS_NEXT_PANE;
+ #endif
+-  CHECK(provider->GetAcceleratorForCommandId(kAccelerator, &accelerator));
++  // Fly: decorated Fly windows do not register stock Chromium accelerators, so
++  // return an empty hint instead of aborting the browser process when no stock
++  // pane-focus accelerator is registered.
++  if (!provider->GetAcceleratorForCommandId(kAccelerator, &accelerator)) {
++    return std::u16string();
++  }
+   return accelerator.GetShortcutText();
+ }
+ 
