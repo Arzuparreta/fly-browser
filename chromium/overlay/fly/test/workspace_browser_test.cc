@@ -10,6 +10,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/scoped_command_line.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -26,11 +27,17 @@
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/session_crashed_bubble_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
+#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/common/chrome_switches.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/download/public/common/download_item.h"
 #include "components/favicon/core/favicon_service.h"
+#include "components/feature_engagement/public/feature_constants.h"
+#include "components/user_education/common/feature_promo/feature_promo_specification.h"
 #include "components/find_in_page/find_tab_helper.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/common/pref_names.h"
@@ -75,6 +82,7 @@
 #include "fly/ui/user_content.h"
 #include "third_party/zlib/google/zip.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
@@ -94,6 +102,7 @@
 #include "ui/views/controls/native/native_view_host.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "url/origin.h"
 
 #include <algorithm>
@@ -9397,6 +9406,41 @@ IN_PROC_BROWSER_TEST_F(FlyPageScrollBrowserTest,
     return content::EvalJs(contents, "document.querySelector('#edit').value")
                .ExtractString() == "j";
   }));
+}
+
+// Native Fly hides Chromium's toolbar and does not register stock browser
+// accelerators. Chrome user-education promos must stay disabled even without
+// --no-first-run, and BrowserHelpBubble screen-reader hints must not abort
+// when stock pane-navigation accelerators are absent.
+IN_PROC_BROWSER_TEST_F(FlyWorkspaceBrowserTest,
+                       UserEducationDisabledAndHelpBubbleHandlesMissingStockAccelerators) {
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+        switches::kNoFirstRun);
+    ASSERT_TRUE(
+        scoped_command_line.GetProcessCommandLine()->HasSwitch("fly-native"));
+    EXPECT_FALSE(UserEducationServiceFactory::ProfileAllowsUserEducation(
+        browser()->GetProfile()));
+  }
+
+  auto* user_education = BrowserUserEducationInterface::From(browser());
+  ASSERT_NE(nullptr, user_education);
+  EXPECT_FALSE(user_education->MaybeShowFeaturePromo(
+      feature_engagement::kIPHGMCSaveVideoFrameFeature));
+
+  auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_NE(nullptr, browser_view);
+  EXPECT_TRUE(
+      BrowserHelpBubble::GetFocusTutorialBubbleScreenReaderHint(browser_view)
+          .empty());
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kFlyHelpBubbleTestAnchor);
+  views::TrackedElementViews anchor(browser_view, kFlyHelpBubbleTestAnchor,
+                                    browser_view->GetElementContext());
+  EXPECT_TRUE(BrowserHelpBubble::GetFocusHelpBubbleScreenReaderHint(
+                  user_education::FeaturePromoSpecification::PromoType::kSnooze,
+                  browser_view, &anchor)
+                  .empty());
 }
 
 }  // namespace
